@@ -2,6 +2,7 @@
 #include "nr_app.h"
 
 #include <string.h>
+#include "esp_timer.h"
 
 #include "bsp_display.h"
 #include "esp_log.h"
@@ -37,6 +38,9 @@ typedef enum {
 static uint8_t s_station;
 static uint8_t s_volume = NR_VOLUME_DEFAULT;
 static bool s_wifi_connected;
+static bool s_screen_on = true;
+static int64_t s_last_activity_ms;
+#define SCREEN_IDLE_MS 30000
 
 static lv_obj_t *s_screen;
 static page_id_t s_page = PAGE_NONE;
@@ -62,7 +66,7 @@ uint8_t nr_app_station(void) { return s_station; }
 
 void nr_app_set_station(const uint8_t index)
 {
-    if (!nr_station_valid(index)) return;
+    if (!nr_station_valid(index)) { s_station = 0; return; }
     s_station = index;
     (void)nr_store_save_station(index);
 }
@@ -80,9 +84,35 @@ void nr_app_volume_step(const int dir)
 
 bool nr_app_wifi_connected(void) { return s_wifi_connected; }
 void nr_app_note_wifi(const bool connected) { s_wifi_connected = connected; }
+bool nr_app_screen_on(void) { return s_screen_on; }
+
+static void screen_timer_cb(lv_timer_t *t)
+{
+    (void)t;
+    if (s_screen_on && esp_timer_get_time() / 1000 - s_last_activity_ms >= SCREEN_IDLE_MS) {
+        s_screen_on = false;
+        bsp_display_backlight(0);
+        ESP_LOGI(TAG, "空闲熄屏（播放继续）");
+    }
+}
 
 void nr_app_key(const nr_key_t key)
 {
+    const int64_t now = esp_timer_get_time() / 1000;
+    if (!s_screen_on) {
+        s_screen_on = true;
+        s_last_activity_ms = now;
+        bsp_display_backlight(100);
+        ESP_LOGI(TAG, "任意键唤醒熄屏");
+        return; // 第一次按键只亮屏，不换台/不暂停/不返回
+    }
+    s_last_activity_ms = now;
+    if (key == NR_KEY_SCREEN) {
+        s_screen_on = false;
+        bsp_display_backlight(0);
+        ESP_LOGI(TAG, "双击OK手动熄屏（播放继续）");
+        return;
+    }
     if (!bsp_lvgl_lock(500)) {
         ESP_LOGW(TAG, "未能取得 LVGL 锁，本次按键被丢弃");
         return;
@@ -99,11 +129,12 @@ void nr_app_key(const nr_key_t key)
 void nr_app_start(void)
 {
     uint8_t saved = 0;
-    if (nr_store_load_station(&saved) == ESP_OK) {
+    if (nr_store_load_station(&saved) == ESP_OK && nr_station_valid(saved)) {
         s_station = saved;
-        ESP_LOGI(TAG, "恢复上次电台：%u %s", s_station, NR_STATIONS[s_station].name);
+        ESP_LOGI(TAG, "恢复上次台号：%u", s_station);
     } else {
-        ESP_LOGI(TAG, "无电台存档，从第 1 台开始");
+        s_station = 0;
+        ESP_LOGI(TAG, "无电台可恢复，从第 1 台开始");
     }
 
     uint8_t volume = NR_VOLUME_DEFAULT;
@@ -117,5 +148,9 @@ void nr_app_start(void)
     s_page = PAGE_NONE;
     s_leave = NULL;
     s_screen = NULL;
+    s_screen_on = true;
+    s_last_activity_ms = esp_timer_get_time() / 1000;
+    bsp_display_backlight(100);
+    lv_timer_create(screen_timer_cb, 1000, NULL);
     nr_app_goto_title();
 }

@@ -643,8 +643,13 @@ static session_end_t play_one(const char *url, const uint32_t my_serial,
 // 重试与重定向的外层循环，直到成功进入长连接播放或宣告失败。
 static void play_station(const uint8_t station)
 {
-    char url[192];
-    snprintf(url, sizeof(url), "%s", NR_STATIONS[station].url);
+    char url[224];
+    if (!nr_station_valid(station)) {
+        publish(NR_PLAY_ERROR, "当前城市暂无电台源");
+        return;
+    }
+    memcpy(url, NR_STATIONS[station].url, sizeof url);
+    url[sizeof url - 1] = 0;
     const uint32_t my_serial = P.serial; // 本次播放的请求代号
     unsigned retry = 0;
     unsigned redirect = 0;

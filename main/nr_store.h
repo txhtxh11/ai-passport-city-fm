@@ -18,3 +18,5 @@ esp_err_t nr_store_save_station(uint8_t index);
 // 音量档位（首次开机回出厂默认；越界值按默认处理）。
 esp_err_t nr_store_load_volume(uint8_t *level);
 esp_err_t nr_store_save_volume(uint8_t level);
+esp_err_t nr_store_load_city(int16_t *index);
+esp_err_t nr_store_save_city(uint16_t index);

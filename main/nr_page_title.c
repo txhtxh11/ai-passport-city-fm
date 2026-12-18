@@ -12,9 +12,13 @@
 #include "nr_sfx.h"
 #include "nr_station.h"
 #include "nr_ui.h"
+#include "nr_city.h"
+#include "nr_directory.h"
 
 static lv_timer_t *s_tick;
 static lv_obj_t *s_wifi_label;
+static lv_obj_t *s_city_label;
+static lv_obj_t *s_sub_label;
 static nr_topbar_t s_bar;
 
 static void wifi_refresh(void)
@@ -34,11 +38,22 @@ static void tick_cb(lv_timer_t *timer)
     (void)timer;
     wifi_refresh();
     nr_topbar_set_wifi(&s_bar, nr_app_wifi_connected(), true);
+    if (s_city_label && nr_directory_has_city())
+        lv_label_set_text(s_city_label, NR_CITIES[nr_directory_city()].name);
+    if (s_sub_label) {
+        nr_dir_state_t ds = nr_directory_state();
+        if (ds == NR_DIR_READY) {
+            char b[40]; snprintf(b, sizeof b, "%u 个台 · 上下换城", (unsigned)nr_station_count);
+            lv_label_set_text(s_sub_label, b);
+        } else lv_label_set_text(s_sub_label, nr_directory_message());
+    }
 }
 
 lv_obj_t *nr_page_title_enter(void)
 {
     s_wifi_label = NULL;
+    s_city_label = NULL;
+    s_sub_label = NULL;
     s_tick = NULL;
 
     lv_obj_t *card = NULL;
@@ -56,15 +71,16 @@ lv_obj_t *nr_page_title_enter(void)
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(title, 10, 78);
 
-    lv_obj_t *sub = nr_label_create(card, "", &nr_font_16, NR_C_MUTED);
-    char sub_text[40];
-    snprintf(sub_text, sizeof(sub_text), "%u 个电台 · 免费收听",
-             (unsigned)NR_STATION_COUNT);
-    lv_label_set_text(sub, sub_text);
-    lv_obj_set_width(sub, NR_PAGE_W - 20);
-    lv_obj_set_height(sub, NR_LINE_H_SMALL);
-    lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(sub, 10, 128);
+    s_city_label = nr_label_create(card, "正在定位…", &nr_font_16, NR_C_AMBER);
+    lv_obj_set_width(s_city_label, NR_PAGE_W - 20);
+    lv_obj_set_height(s_city_label, NR_LINE_H_SMALL);
+    lv_obj_set_style_text_align(s_city_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_city_label, 10, 122);
+    s_sub_label = nr_label_create(card, "请稍候", &nr_font_16, NR_C_MUTED);
+    lv_obj_set_width(s_sub_label, NR_PAGE_W - 20);
+    lv_obj_set_height(s_sub_label, NR_LINE_H_SMALL);
+    lv_obj_set_style_text_align(s_sub_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_sub_label, 10, 142);
 
     // 装饰刻度带（迷你刻度盘：只有主刻度与指针，静止）。
     lv_obj_t *band = lv_obj_create(card);
@@ -106,10 +122,11 @@ lv_obj_t *nr_page_title_enter(void)
     lv_obj_set_style_text_align(s_wifi_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(s_wifi_label, 10, 216);
 
-    (void)nr_hint_create(card, "OK 开始收听 · 长按配网");
+    (void)nr_hint_create(card, "上下换城 · OK 收听 · 长按配网");
 
     wifi_refresh();
     s_tick = lv_timer_create(tick_cb, 500, NULL);
+    tick_cb(NULL);
     return screen;
 }
 
@@ -120,6 +137,8 @@ void nr_page_title_leave(void)
         s_tick = NULL;
     }
     s_wifi_label = NULL;
+    s_city_label = NULL;
+    s_sub_label = NULL;
 }
 
 void nr_page_title_key(const nr_key_t key)
@@ -132,6 +151,16 @@ void nr_page_title_key(const nr_key_t key)
         case NR_KEY_BACK: // 标题页没有「返回」：长按确定 = 配网
             nr_sfx_play(NR_TONE_ENTER);
             nr_app_goto_wifi();
+            break;
+        case NR_KEY_UP:
+            nr_directory_select(-1);
+            nr_sfx_play(NR_TONE_MOVE);
+            tick_cb(NULL);
+            break;
+        case NR_KEY_DOWN:
+            nr_directory_select(1);
+            nr_sfx_play(NR_TONE_MOVE);
+            tick_cb(NULL);
             break;
         default:
             break;

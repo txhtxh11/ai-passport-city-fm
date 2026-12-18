@@ -32,6 +32,7 @@
 #include "nr_sfx.h"
 #include "nr_store.h"
 #include "nr_wifi.h"
+#include "nr_directory.h"
 
 static const char *TAG = "netradio";
 
@@ -76,6 +77,10 @@ static bool translate(const input_event_t *input, nr_key_t *out)
             case BSP_BTN_DOWN: *out = NR_KEY_VOL_DOWN; return true;
             default:           return false;
         }
+    }
+    if (input->event == BSP_BTN_DOUBLE && input->btn == BSP_BTN_OK) {
+        *out = NR_KEY_SCREEN;
+        return true;
     }
     return false; // PRESS/DOUBLE 忽略。
 }
@@ -170,6 +175,7 @@ void app_main(void)
     // arena（不占堆），任务建在 WiFi 之后只花 12KB 栈 + 12KB 环形缓冲，
     // 真机实测两难全时这个顺序最稳。
     nr_player_start();
+    nr_directory_start();
 
     if (bsp_lvgl_lock(1000)) {
         nr_app_start();

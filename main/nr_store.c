@@ -89,3 +89,29 @@ esp_err_t nr_store_save_volume(const uint8_t level)
     nvs_close(handle);
     return err;
 }
+
+esp_err_t nr_store_load_city(int16_t *index)
+{
+    if (!index) return ESP_ERR_INVALID_ARG;
+    *index = -1;
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NAMESPACE, NVS_READONLY, &h);
+    if (err != ESP_OK) return err;
+    int32_t v = -1;
+    err = nvs_get_i32(h, "city", &v);
+    nvs_close(h);
+    if (err != ESP_OK) return err;
+    *index = (int16_t)v;
+    return ESP_OK;
+}
+
+esp_err_t nr_store_save_city(const uint16_t index)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NAMESPACE, NVS_READWRITE, &h);
+    if (err != ESP_OK) return err;
+    err = nvs_set_i32(h, "city", (int32_t)index);
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}

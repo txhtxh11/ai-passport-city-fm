@@ -20,10 +20,10 @@ void nr_wifi_start(void (*on_connected)(void), void (*on_disconnected)(void))
 
     auto &wifi = WifiManager::GetInstance();
     WifiManagerConfig config;
-    config.ssid_prefix = "NetRadio";
-    config.fixed_ap_ssid = "AStock";
+    config.ssid_prefix = "CityFM";
+    config.fixed_ap_ssid = "CityFM";
     config.language = "zh-CN";
-    config.station_hostname = "net-radio";
+    config.station_hostname = "city-fm";
     // english-dict 同款：STA 断线重扫节流。
     config.station_scan_min_interval_seconds = 5;
     config.station_scan_max_interval_seconds = 30;

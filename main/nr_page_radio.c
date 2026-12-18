@@ -45,7 +45,7 @@ static int dial_x_for(const uint8_t index)
     // 台号均分到 [DIAL_PAD, DIAL_W - DIAL_PAD]。
     const int span = NR_DIAL_W - 2 * NR_DIAL_PAD;
     return NR_DIAL_X + NR_DIAL_PAD +
-           ((int)index * span) / (NR_STATION_COUNT > 1 ? NR_STATION_COUNT - 1 : 1);
+           ((int)index * span) / (nr_station_count > 1 ? nr_station_count - 1 : 1);
 }
 
 static void pointer_move_to(const uint8_t index, const bool animate)
@@ -266,6 +266,11 @@ static void status_apply(const nr_play_status_t *st)
 
 static void station_apply(void)
 {
+    if (nr_station_count == 0) {
+        lv_label_set_text(s_cat_label, "当前城市");
+        lv_label_set_text(s_name_label, "暂无公开电台源");
+        return;
+    }
     const uint8_t index = nr_app_station();
     lv_label_set_text(s_cat_label, nr_station_cat_name(NR_STATIONS[index].cat));
     lv_label_set_text(s_name_label, NR_STATIONS[index].name);
@@ -307,7 +312,7 @@ lv_obj_t *nr_page_radio_enter(void)
     lv_obj_set_style_text_align(s_cat_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(s_cat_label, 10, NR_RADIO_CAT_Y);
 
-    s_name_label = nr_label_create(card, "", &nr_font_24, NR_C_AMBER);
+    s_name_label = nr_label_create(card, "", &nr_font_16, NR_C_AMBER);
     lv_obj_set_width(s_name_label, NR_PAGE_W - 20);
     lv_obj_set_height(s_name_label, NR_LINE_H_BODY);
     lv_label_set_long_mode(s_name_label, LV_LABEL_LONG_MODE_DOTS);
@@ -399,6 +404,7 @@ void nr_page_radio_key(const nr_key_t key)
     switch (key) {
         case NR_KEY_UP:
         case NR_KEY_DOWN: {
+            if (nr_station_count == 0) break;
             const uint8_t index = key == NR_KEY_UP
                                       ? nr_station_prev(nr_app_station())
                                       : nr_station_next(nr_app_station());

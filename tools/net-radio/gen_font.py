@@ -238,6 +238,8 @@ def resolve_source_font(explicit: str | None, download: bool) -> Path:
 def resolve_converter() -> list[str]:
     explicit = os.environ.get("LV_FONT_CONV")
     if explicit:
+        if explicit.lower().endswith(".js"):
+            return [os.environ.get("NODE_EXE", "node"), explicit]
         return [explicit]
     candidates = [
         Path("D:/esp/fonttools/node_modules/lv_font_conv/lv_font_conv.js"),

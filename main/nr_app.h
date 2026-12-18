@@ -19,6 +19,7 @@ typedef enum {
     NR_KEY_BACK,    // 长按确定：各页自定义（返回 / 配网）
     NR_KEY_VOL_UP,  // 长按上：音量 +
     NR_KEY_VOL_DOWN, // 长按下：音量 -
+    NR_KEY_SCREEN,   // 双击 OK：手动熄屏
 } nr_key_t;
 
 void nr_app_start(void);
@@ -39,3 +40,4 @@ void nr_app_volume_step(int dir);
 
 bool nr_app_wifi_connected(void);
 void nr_app_note_wifi(bool connected);
+bool nr_app_screen_on(void);
