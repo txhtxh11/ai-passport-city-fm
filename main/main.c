@@ -182,8 +182,8 @@ void app_main(void)
         bsp_lvgl_unlock();
         s_input_ready = true;
     }
-    // 社区发布助手的串口截屏协议（只读）。
-    fap_screenshot_start();
+    // Screenshot helper is intentionally disabled in City FM: its 8KB task
+    // does not fit the radio's tight heap and is not needed at runtime.
 
     ESP_LOGI(TAG, "就绪:显示=OK 按键=OK");
 }
