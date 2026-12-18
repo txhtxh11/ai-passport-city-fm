@@ -43,7 +43,13 @@ static void tick_cb(lv_timer_t *timer)
     if (s_sub_label) {
         nr_dir_state_t ds = nr_directory_state();
         if (ds == NR_DIR_READY) {
-            char b[40]; snprintf(b, sizeof b, "%u 个台 · 上下换城", (unsigned)nr_station_count);
+            char b[48]; unsigned local = 0;
+            for (unsigned i = 0; i < nr_station_count; ++i)
+                if (NR_STATIONS[i].cat == NR_CAT_NEWS) ++local;
+            if (local == nr_station_count)
+                snprintf(b, sizeof b, "本地%u个台 · OK收听", local);
+            else
+                snprintf(b, sizeof b, "本地%u · 省内%u · OK收听", local, (unsigned)nr_station_count - local);
             lv_label_set_text(s_sub_label, b);
         } else lv_label_set_text(s_sub_label, nr_directory_message());
     }
@@ -122,7 +128,7 @@ lv_obj_t *nr_page_title_enter(void)
     lv_obj_set_style_text_align(s_wifi_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(s_wifi_label, 10, 216);
 
-    (void)nr_hint_create(card, "上下换城 · OK 收听 · 长按配网");
+    (void)nr_hint_create(card, "上下换城 · 长按跳10 · OK收听");
 
     wifi_refresh();
     s_tick = lv_timer_create(tick_cb, 500, NULL);
@@ -159,6 +165,16 @@ void nr_page_title_key(const nr_key_t key)
             break;
         case NR_KEY_DOWN:
             nr_directory_select(1);
+            nr_sfx_play(NR_TONE_MOVE);
+            tick_cb(NULL);
+            break;
+        case NR_KEY_VOL_UP: // 标题页借用长按上：一次跳10个城市
+            nr_directory_select(10);
+            nr_sfx_play(NR_TONE_MOVE);
+            tick_cb(NULL);
+            break;
+        case NR_KEY_VOL_DOWN: // 标题页借用长按下：一次回退10个城市
+            nr_directory_select(-10);
             nr_sfx_play(NR_TONE_MOVE);
             tick_cb(NULL);
             break;

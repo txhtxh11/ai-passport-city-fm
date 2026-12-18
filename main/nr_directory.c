@@ -87,16 +87,16 @@ static bool local_city(void){
     if(i>=0){s_city=(uint16_t)i;s_have=true;s_auto_guess=true;set_state(NR_DIR_WORKING,"已定位 · 正在搜索本地电台");return true;} return false;
 }
 
-static bool add_from_url(const char *name,const char *raw){
+static bool add_from_url(const char *name,const char *raw,uint8_t cat){
     char url[224]; if(!raw||!*raw||!name||!*name)return false;
     if(!strncmp(raw,"https://lhttp.qtfm.cn/",22)||!strncmp(raw,"https://lhttp-hw.qtfm.cn/",25)||!strncmp(raw,"https://lhttp.qingting.fm/",26)){
         const char *p=strstr(raw,"/live/"); if(!p)return false; snprintf(url,sizeof url,"http://lhttp.qingting.fm%s",p);
     }else if(!strncmp(raw,"http://",7))snprintf(url,sizeof url,"%s",raw);
     else return false;
     if(!strstr(url,".mp3")&&!strstr(url,"mp3")&&!strstr(url,"/64k"))return false;
-    return nr_station_add(name,url,NR_CAT_NEWS);
+    return nr_station_add(name,url,cat);
 }
-static bool fetch_query(const char *query){
+static bool fetch_query(const char *query,uint8_t cat){
     char enc[192],path[512]; urlenc(enc,sizeof enc,query);
     snprintf(path,sizeof path,"/json/stations/search?countrycode=CN&name=%s&codec=MP3&hidebroken=true&order=clickcount&reverse=true&limit=6",enc);
     const char *hosts[]={"de1.api.radio-browser.info","fi1.api.radio-browser.info"};
@@ -110,14 +110,14 @@ static bool fetch_query(const char *query){
     while(nr_station_count<NR_STATION_MAX&&(p=json_field(p,"name",(char[80]){0},80))){
         char name[80]; json_field(p,"name",name,sizeof name); const char *u=json_field(p,"url_resolved",(char[224]){0},224); if(!u)break;
         char url[224]; json_field(p,"url_resolved",url,sizeof url); p=u+1;
-        bool added=add_from_url(name,url);
+        bool added=add_from_url(name,url,cat);
         ESP_LOGI(TAG,"station candidate '%s' added=%d count=%u",name,added,(unsigned)nr_station_count);
     }
     return true;
 }
 static bool fetch_catalog(void){
     nr_station_clear();
-    (void)fetch_query(NR_CITIES[s_city].query);
+    (void)fetch_query(NR_CITIES[s_city].query,NR_CAT_NEWS);
     unsigned local=nr_station_count;
     // Small cities often have only one local stream. Fill remaining slots with
     // clearly named provincial stations that are receivable in the province.
@@ -125,7 +125,7 @@ static bool fetch_catalog(void){
         const char *p=NR_CITIES[s_city].province; char prov[48]; snprintf(prov,sizeof prov,"%s",p);
         static const char *suf[]={"维吾尔自治区","壮族自治区","回族自治区","自治区","省","市"}; 
         for(unsigned i=0;i<sizeof suf/sizeof suf[0];++i){size_t a=strlen(prov),b=strlen(suf[i]);if(a>b&&!strcmp(prov+a-b,suf[i])){prov[a-b]=0;break;}}
-        if(strcmp(prov,NR_CITIES[s_city].query)&&*prov)(void)fetch_query(prov);
+        if(strcmp(prov,NR_CITIES[s_city].query)&&*prov)(void)fetch_query(prov,NR_CAT_WORLD);
     }
     ESP_LOGI(TAG,"city=%s local=%u total=%u heap=%u",NR_CITIES[s_city].name,local,(unsigned)nr_station_count,(unsigned)esp_get_free_heap_size());
     return nr_station_count>0;

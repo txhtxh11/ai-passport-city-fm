@@ -34,8 +34,9 @@ uint8_t nr_station_prev(const uint8_t index)
 }
 const char *nr_station_cat_name(const uint8_t cat)
 {
-    (void)cat;
-    return "本地电台";
+    if (cat == NR_CAT_NEWS) return "本地电台";
+    if (cat == NR_CAT_WORLD) return "省内电台";
+    return "公开电台";
 }
 bool nr_station_valid(const uint8_t index)
 {
