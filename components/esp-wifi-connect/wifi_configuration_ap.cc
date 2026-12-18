@@ -246,9 +246,19 @@ void WifiConfigurationAp::StartWebServer()
             ESP_LOGI(TAG, "GET / serving %u B, free heap %u B",
                      static_cast<unsigned>(strlen(index_html_start)),
                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)));
+            httpd_resp_set_type(req, "text/html; charset=utf-8");
             httpd_resp_set_hdr(req, "Connection", "close");
-            httpd_resp_send(req, index_html_start, strlen(index_html_start));
-            return ESP_OK;
+            // The embedded portal is ~41KB while a fresh radio may have only
+            // ~13KB free heap. Send it in bounded chunks instead of asking the
+            // HTTP server to buffer/transmit the entire page in one call.
+            const size_t total = strlen(index_html_start);
+            for (size_t off = 0; off < total; off += 512) {
+                const size_t part = (total - off < 512) ? (total - off) : 512;
+                if (httpd_resp_send_chunk(req, index_html_start + off, part) != ESP_OK) {
+                    return ESP_FAIL;
+                }
+            }
+            return httpd_resp_send_chunk(req, NULL, 0);
         },
         .user_ctx = NULL
     };

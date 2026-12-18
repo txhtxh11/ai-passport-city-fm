@@ -71,8 +71,8 @@ static int http_get(const char *host,const char *path,char *out,size_t cap){
 static void urlenc(char *dst,size_t cap,const char *s){size_t u=0; while(*s&&u+4<cap){unsigned char c=(unsigned char)*s++; if((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'||c=='.')dst[u++]=c; else {snprintf(dst+u,cap-u,"%%%02X",c);u+=3;}} dst[u]=0;}
 
 static bool json_copy(const char *at,char *out,size_t cap){
-    if(!at||*at!='"')return false;
-    const char *p=at+1; size_t n=0;
+    if(!at)return false;
+    const char *p=at; size_t n=0;
     while(*p&&*p!='"'){unsigned char c=(unsigned char)*p++; if(c=='\\'&&*p){c=(unsigned char)*p++;} if(n+1<cap)out[n++]=(char)c;}
     out[n]=0; return *p=='"';
 }
@@ -101,6 +101,7 @@ static bool fetch_query(const char *query){
     snprintf(path,sizeof path,"/json/stations/search?countrycode=CN&name=%s&codec=MP3&hidebroken=true&order=clickcount&reverse=true&limit=6",enc);
     const char *hosts[]={"de1.api.radio-browser.info","fi1.api.radio-browser.info"};
     int n=-1; for(int i=0;i<2;i++){n=http_get(hosts[i],path,s_buf,HTTP_CAP); if(n>2)break;}
+    ESP_LOGI(TAG,"directory query=%s http_len=%d first=%02x",query,n,n>0?(unsigned char)s_buf[0]:0);
     if(n<=2)return false;
     if(n<2||s_buf[0]!='[')return false;
     // Stream-parse only the two strings we need. Building a full cJSON tree
@@ -108,7 +109,9 @@ static bool fetch_query(const char *query){
     const char *p=s_buf+1;
     while(nr_station_count<NR_STATION_MAX&&(p=json_field(p,"name",(char[80]){0},80))){
         char name[80]; json_field(p,"name",name,sizeof name); const char *u=json_field(p,"url_resolved",(char[224]){0},224); if(!u)break;
-        char url[224]; json_field(p,"url_resolved",url,sizeof url); p=u+1; add_from_url(name,url);
+        char url[224]; json_field(p,"url_resolved",url,sizeof url); p=u+1;
+        bool added=add_from_url(name,url);
+        ESP_LOGI(TAG,"station candidate '%s' added=%d count=%u",name,added,(unsigned)nr_station_count);
     }
     return true;
 }
@@ -131,6 +134,7 @@ static void worker(void *arg){
     (void)arg; 
     while(!nr_app_wifi_connected())vTaskDelay(pdMS_TO_TICKS(250));
     vTaskDelay(pdMS_TO_TICKS(500));
+    nr_player_start(); // idempotent: retry if config-portal memory prevented early start
     if(s_auto&&!s_have){set_state(NR_DIR_WORKING,"正在定位本地城市"); (void)local_city(); s_auto=false;}
     for(;;){
         if(!nr_app_wifi_connected()){vTaskDelay(pdMS_TO_TICKS(300));continue;}

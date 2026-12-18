@@ -123,6 +123,9 @@ static esp_err_t input_start(void)
 static void on_wifi_connected(void)
 {
     nr_app_note_wifi(true);
+    // On a fresh device the config portal temporarily consumes too much heap
+    // for the player. Retry once station mode has freed that memory.
+    nr_player_start();
 }
 
 static void on_wifi_disconnected(void)
