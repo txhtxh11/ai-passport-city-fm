@@ -89,7 +89,7 @@ static bool local_city(void){
 
 static bool add_from_url(const char *name,const char *raw){
     char url[224]; if(!raw||!*raw||!name||!*name)return false;
-    if(!strncmp(raw,"https://lhttp.qtfm.cn/",23)||!strncmp(raw,"https://lhttp-hw.qtfm.cn/",26)||!strncmp(raw,"https://lhttp.qingting.fm/",26)){
+    if(!strncmp(raw,"https://lhttp.qtfm.cn/",22)||!strncmp(raw,"https://lhttp-hw.qtfm.cn/",25)||!strncmp(raw,"https://lhttp.qingting.fm/",26)){
         const char *p=strstr(raw,"/live/"); if(!p)return false; snprintf(url,sizeof url,"http://lhttp.qingting.fm%s",p);
     }else if(!strncmp(raw,"http://",7))snprintf(url,sizeof url,"%s",raw);
     else return false;
